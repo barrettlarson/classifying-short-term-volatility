@@ -24,17 +24,7 @@ Candidate predictors will include trailing 21-day return, 21-day volatility, 60-
 
 We will treat the problem as binary supervised classification. A simple persistence baseline will be compared with at least two course-relevant classifiers, anticipated to include logistic regression and a decision-tree-based method. Because the observations are time ordered, models will train on earlier dates and test on later unseen dates rather than using a random split. Performance will be compared using accuracy, precision, recall, F1 score, and confusion matrices. We will also examine feature importance and discuss limitations such as market-regime changes, unexpected external events, and the inability of historical market data alone to directly represent breaking news. Historical volatility persistence motivates using recent volatility at multiple horizons as predictors [2].
 
-## Management Plan
-
-### Team Responsibilities
-
-| Team Member    | Contribution | Work Completed for This Proposal                                   |
-| -------------- | :----------: | ------------------------------------------------------------------ |
-| Zaid Al Bassam |     40%      | Project Topic and Problem Definition, Datasets                     |
-| Gautam Tewari  |     30%      | Planned Data Analytics Techniques, Project Timeline and Milestones |
-| Barrett Larson |     30%      | Initial Data Analysis                                              |
-
-### Project Timeline and Milestones
+## Project Timeline and Milestones
 
 | Time / Milestone     | Planned Work                                                                                       |
 | -------------------- | -------------------------------------------------------------------------------------------------- |
