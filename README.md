@@ -1,38 +1,95 @@
 # Classifying Short-Term Volatility in U.S. Sector ETFs Using Historical Market Data
 
 **CS/CMDA/STAT 3654 Final Project**
-
 **Team Members:** Zaid Al Bassam, Gautam Tewari, Barrett Larson
 
-## Project Description
+Can recent market behavior tell us whether the next 21 trading days (about one month) of a U.S. sector ETF will be **high** or **low** volatility? We frame this as binary classification and compare a simple persistence baseline with logistic regression and a random forest. Models are trained on earlier dates and evaluated on later, unseen dates.
 
-### Project Topic and Problem Definition
+## Repository contents
 
-This project applies supervised machine learning to financial market data. We will test whether recent historical behavior can classify the short-term future volatility of U.S. sector exchange-traded funds (ETFs). Using only information available before the prediction date, the model will classify the following 21 trading days as _high_ or _low_ volatility. Volatility is widely used to describe market uncertainty and is relevant to investment risk assessment [1]. The project also provides a realistic test of model generalization because financial markets are noisy and can change across time.
+| File | Description |
+| --- | --- |
+| `dataset.ipynb` | Full pipeline: data loading, features, split, labels, models, tuning, feature importance, and final test evaluation |
+| `sector_etfs_raw.csv` | Frozen daily Yahoo Finance data (Jan 4, 2010 – Sept 29, 2026) for the nine sector ETFs and SPY |
+| `figures/` | Figures saved by the notebook (created on first run) |
+| `requirements.txt` | Python packages needed to run the notebook |
 
-### Dataset(s)
+## How to run
 
-We plan to use daily historical market data from Yahoo Finance for nine long-running U.S. sector ETFs: XLB, XLE, XLF, XLI, XLK, XLP, XLU, XLV, and XLY. SPY will be used as a broad-market benchmark. Data were collected programmatically with the Python `yfinance` package from January 2010 through September 29, 2026 [3, 5]. The downloaded data include Open, High, Low, Close, Adjusted Close, and Volume. Our primary return calculations will use Adjusted Close because Yahoo Finance states that adjusted close accounts for applicable stock splits and dividend distributions [4]. This dataset is relevant because it provides the historical price information needed to construct lagged return, volatility, momentum, drawdown, volume, and market-relative features.
+```bash
+pip install -r requirements.txt
+jupyter notebook dataset.ipynb
+```
 
-### Initial Data Analysis
+Then choose **Restart & Run All**. The notebook reads `sector_etfs_raw.csv`, so no download is needed. It only calls `yfinance` if the CSV is missing, and a fresh download may differ slightly from the frozen data. A full run takes about a minute, mostly for the tuning grid.
 
-The downloaded dataset covers January 4, 2010 through September 29, 2026 and contains 4,210 trading-day rows across the nine sector ETFs and SPY, for 42,100 adjusted-close values. There are no missing adjusted-close values in the selected period. After computing day-to-day percentage returns, the dataset contains 42,090 return observations. Across all selected funds, the pooled mean daily return is 0.0532%, the median is 0.0825%, and the standard deviation is 1.2528%. The observed daily returns range from -20.1412% to 16.0373%. These summary statistics indicate substantial variation in daily market behavior, which provides a useful basis for predicting future volatility.
+## Data
 
-Candidate predictors will include trailing 21-day return, 21-day volatility, 60-day volatility, recent maximum drawdown, recent volume change, and recent SPY return. The response variable will be realized volatility during the following 21 trading days. An ETF-period will be labeled _high volatility_ when future volatility exceeds a threshold estimated from that ETF's training data, and _low volatility_ otherwise. The threshold will be determined using training data only to prevent data leakage.
+- **ETFs:** XLB, XLE, XLF, XLI, XLK, XLP, XLU, XLV, XLY (nine sector ETFs). SPY is used only as a market-wide feature, not as a prediction target.
+- **Source:** Yahoo Finance via the `yfinance` package [3, 5]. Returns use Adjusted Close, which accounts for splits and dividends [4].
+- **Size:** 4,210 trading days per ticker with no missing values. After building features and dropping rows without full history or future, there are **37,161 (date, ETF) rows**.
 
-### Planned Data Analytics Technique(s)
+## Method
 
-We will treat the problem as binary supervised classification. A simple persistence baseline will be compared with at least two course-relevant classifiers, anticipated to include logistic regression and a decision-tree-based method. Because the observations are time ordered, models will train on earlier dates and test on later unseen dates rather than using a random split. Performance will be compared using accuracy, precision, recall, F1 score, and confusion matrices. We will also examine feature importance and discuss limitations such as market-regime changes, unexpected external events, and the inability of historical market data alone to directly represent breaking news. Historical volatility persistence motivates using recent volatility at multiple horizons as predictors [2].
+**Features** (all computed from data up to and including the prediction date):
 
-## Project Timeline and Milestones
+| Feature | Definition |
+| --- | --- |
+| `vol_21` | Standard deviation of daily returns over the past 21 trading days |
+| `vol_60` | Standard deviation of daily returns over the past 60 trading days |
+| `ret_21` | Return over the past 21 trading days |
+| `drawdown` | Worst drop from a rolling 21-day high over the past 21 days |
+| `vol_chg` | 5-day average volume ÷ 21-day average volume − 1 |
+| `spy_ret_21` | SPY's 21-day return on the same date |
 
-| Time / Milestone     | Planned Work                                                                                       |
-| -------------------- | -------------------------------------------------------------------------------------------------- |
-| Sept. 30–Oct. 5      | Download/freeze Yahoo Finance data; finalize problem definition, initial analysis, and proposal.   |
-| Oct. 6–Oct. 18       | Clean data; compute returns/features; define labels; implement baseline model.                     |
-| Late Oct.–Early Nov. | Implement classification models; prepare proof of concept/code demo.                               |
-| November             | Run time-based experiments, compare models, analyze errors/features, and revise based on feedback. |
-| Late Nov.–Final Week | Complete presentation, paper, code, website, ethics/limitations discussion, and final revisions.   |
+**Target:** realized volatility over the *next* 21 trading days.
+
+**Time-based split:** train 2010–2020, validation 2021–2022, test 2023–2026. The 21 trading days before each cutoff are dropped, so a training row's target never overlaps the next period.
+
+**Labels:** each ETF's high/low threshold is the median of its target in the **training data only**, so no future information leaks into the labels. Training is 50% high by construction. Later periods are more volatile, so validation is 80% high and test is 61% high.
+
+**Models:**
+- **Persistence baseline:** predict high if today's `vol_21` is above the ETF's threshold.
+- **Logistic regression** on standardized features (`C = 1`).
+- **Random forest** (300 trees, `max_depth = 3`, `min_samples_leaf = 200`).
+
+Hyperparameters were chosen on validation balanced accuracy. When scores tied, we preferred the simpler setting. For the final test run, thresholds and models are refit on train + validation and scored once on test.
+
+**Metric:** because the classes are imbalanced outside training, the main metric is **balanced accuracy** (the average recall of the two classes, where 0.5 is chance). A model that always predicts "high" gets 80% accuracy on validation but only 0.5 balanced accuracy.
+
+## Results
+
+**Validation (2021–2022):**
+
+| Model | Balanced accuracy | Low-vol recall | High-vol recall |
+| --- | --- | --- | --- |
+| Always predict high (reference) | 0.500 | 0% | 100% |
+| Persistence baseline | 0.598 | 36% | 83% |
+| Logistic regression, `vol_21` only | 0.633 | 54% | 73% |
+| Logistic regression, all features | 0.679 | 64% | 72% |
+| Random forest, all features | 0.693 | 70% | 68% |
+
+**Test (2023–2026):**
+
+<!-- TODO: fill in from the summary table in notebook section 11 -->
+
+| Model | Balanced accuracy | Low-vol recall | High-vol recall |
+| --- | --- | --- | --- |
+| Persistence baseline | | | |
+| Logistic regression | | | |
+| Random forest | | | |
+
+**Key findings (validation):**
+- Both models clearly beat the persistence baseline, mainly by correctly identifying more low-volatility periods.
+- The gain comes from both the model (0.598 → 0.633 using `vol_21` alone) and the extra features (0.633 → 0.679).
+- Recent volatility (`vol_21`, `vol_60`) is the most important input to both models, measured by permutation importance. `drawdown` and `spy_ret_21` add some signal, which fits the tendency for volatility to rise after market declines.
+- Tuning made little difference. Logistic regression was insensitive to `C` (0.677–0.679), and shallow forests did best.
+
+## Limitations
+
+- Fixed thresholds from 2010–2020 do not adapt when market conditions shift, which is why the class balance changes in later periods.
+- Price and volume data cannot anticipate news or sudden shocks.
+- Results come from one historical path. This is a research exercise, not investment advice.
 
 ## References
 
