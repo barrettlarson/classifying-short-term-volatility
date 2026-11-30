@@ -69,21 +69,33 @@ Hyperparameters were chosen on validation balanced accuracy. When scores tied, w
 | Logistic regression, all features | 0.679 | 64% | 72% |
 | Random forest, all features | 0.693 | 70% | 68% |
 
-**Test (2023–2026):**
-
-<!-- TODO: fill in from the summary table in notebook section 11 -->
+**Test (2023–2026), final models refit on train + validation and scored once:**
 
 | Model | Balanced accuracy | Low-vol recall | High-vol recall |
 | --- | --- | --- | --- |
-| Persistence baseline | | | |
-| Logistic regression | | | |
-| Random forest | | | |
+| Persistence baseline | **0.694** | 66% | 73% |
+| Logistic regression | 0.632 | 70% | 57% |
+| Random forest | 0.626 | 77% | 48% |
 
-**Key findings (validation):**
-- Both models clearly beat the persistence baseline, mainly by correctly identifying more low-volatility periods.
-- The gain comes from both the model (0.598 → 0.633 using `vol_21` alone) and the extra features (0.633 → 0.679).
+Test balanced accuracy by year:
+
+| Year | Persistence baseline | Logistic regression | Random forest |
+| --- | --- | --- | --- |
+| 2023 | 0.675 | **0.684** | 0.650 |
+| 2024 | **0.687** | 0.586 | 0.562 |
+| 2025 | **0.656** | 0.575 | 0.635 |
+| 2026 (through Aug.) | **0.627** | 0.573 | 0.542 |
+
+**Key findings:**
+- **On test, the simple persistence baseline beat both models** (0.694 vs. 0.632 and 0.626). It won in every test year except 2023. This reverses the validation result, where both models beat the baseline (0.679 and 0.693 vs. 0.598).
+- **The models under-predict high volatility on test.** 54.5% of test rows are labeled high. The baseline predicts high 55% of the time, logistic regression 45%, and the random forest only 37%. The models gain on low-volatility recall but lose more on high-volatility recall.
+- **Likely cause: the models don't know which ETF they're looking at.** The baseline compares each ETF to its *own* threshold, which ranges from 0.69% (XLP) to 1.31% (XLE). The models apply one rule to raw volatility levels across all nine ETFs. On validation (80% high), leaning toward "low" was rewarded. On the more balanced test set, it was penalized.
+- **Validation results did not carry over.** Model selection on a single 2-year validation period (one market regime) did not generalize to the next one. This is a key lesson for time-series evaluation.
+- On validation, the models' gain came from both the model (0.598 → 0.633 using `vol_21` alone) and the extra features (0.633 → 0.679).
 - Recent volatility (`vol_21`, `vol_60`) is the most important input to both models, measured by permutation importance. `drawdown` and `spy_ret_21` add some signal, which fits the tendency for volatility to rise after market declines.
 - Tuning made little difference. Logistic regression was insensitive to `C` (0.677–0.679), and shallow forests did best.
+
+**Future work:** make the features relative to each ETF (for example, `vol_21` divided by that ETF's threshold) or add the ETF as a feature, and evaluate with rolling (walk-forward) validation over several periods rather than one fixed split.
 
 ## Limitations
 
