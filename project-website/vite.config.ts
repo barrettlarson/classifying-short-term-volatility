@@ -4,6 +4,7 @@ import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
+  base: '/classifying-short-term-volatility/',
   plugins: [
     react(),
     babel({ presets: [reactCompilerPreset()] })

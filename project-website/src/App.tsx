@@ -357,7 +357,7 @@ function App() {
         <h1>Project Files</h1>
         <ul>
           <li>
-            <a href="https://github.com/barrettlarson/cs3654-final-proj" target="_blank" rel="noreferrer">
+            <a href="https://github.com/barrettlarson/classifying-short-term-volatility" target="_blank" rel="noreferrer">
               Project Code
             </a>
           </li>
